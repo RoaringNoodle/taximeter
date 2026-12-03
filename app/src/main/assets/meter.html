@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<title>Taxi Meter</title>
+<style>
+/* VOICE: a real dashboard taxi meter, chunky, glanceable, a bit of showbiz
+   IDEA: the meter box itself; each style is a different era of hardware
+   PICTURE: the fare readout, as big as the screen allows, with the hire key under your thumb
+   COLOUR and TYPE: LED red on black / Solari cards on graphite / arcade yellow on electric blue; system condensed + heavy italic
+   LAYOUT: meter on top, four hardware keys below (side by side in landscape), settings slide up */
+:root{--top:0px;--bot:0px;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:16px/1.4 Roboto,"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#app{height:100%;display:flex;flex-direction:column;padding:calc(12px + var(--top)) 12px calc(12px + var(--bot))}
+.stage{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:18px;min-height:0}
+.roof{align-self:center;width:min(62%,300px);height:clamp(54px,11vh,92px);border-radius:14px 14px 6px 6px;display:grid;place-items:center;font-weight:900;letter-spacing:.18em;font-size:clamp(28px,6.5vh,54px);transition:all .2s}
+.meter{display:flex;flex-direction:column;justify-content:center;gap:14px;border-radius:18px;padding:16px 16px 30px;position:relative;min-height:0}
+.row1{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lamp{padding:4px 12px;border-radius:6px;font-weight:800;letter-spacing:.08em;font-size:15px;white-space:nowrap}
+.lbl{font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;white-space:nowrap}
+.fare{display:flex;flex-direction:column;align-items:flex-end}
+.fareline{display:flex;align-items:flex-end;gap:8px;max-width:100%}
+.cur{font-weight:800}
+.info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
+.fare{position:relative}
+.info>div{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.d{display:flex;align-items:flex-end;white-space:nowrap}
+.gps{position:absolute;left:16px;bottom:10px;font-size:11px;font-weight:800;letter-spacing:.1em;opacity:.85}
+.gps i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;background:#555}
+.gps.ok i{background:#3ddc5a}.gps.search i{background:#ffb000;animation:blink 1s steps(1) infinite}.gps.bad i{background:#ff3b30}
+.banner{position:absolute;right:16px;bottom:10px;font-size:11px;font-weight:800;letter-spacing:.1em}
+@keyframes blink{50%{opacity:.2}}
+.keys{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;margin-top:12px}
+.keys button{min-height:72px;border-radius:14px;font-weight:800;font-size:17px;letter-spacing:.05em;line-height:1.1;touch-action:manipulation}
+.keys button small{display:block;font-size:11px;font-weight:600;opacity:.75;letter-spacing:.04em}
+.keys button:active{transform:translateY(2px)}
+.keys button:disabled{opacity:.35}
+@media (orientation:landscape) and (max-height:560px){
+  #app{flex-direction:row;gap:12px;padding:calc(10px + var(--top)) 12px calc(10px + var(--bot))}
+  .roof{display:none}.info{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .keys{grid-template-columns:1fr 1fr;grid-template-rows:2fr 1fr 1fr;margin:0;width:min(34vw,280px)}
+  .keys #main{grid-column:1/3}.keys #menu{grid-column:1/3}
+}
+
+/* ---------- 7-segment LED ---------- */
+.s-seg{background:#0b0b0c;color:#d9d9d9}
+.s-seg .meter{background:linear-gradient(#17171a,#0d0d0f);border:3px solid #2b2b30;box-shadow:inset 0 2px 0 #333,inset 0 -2px 0 #000,0 10px 30px rgba(0,0,0,.6)}
+.s-seg .lbl{color:#9a9aa2}
+.s-seg .lamp{background:#1b1b1f;color:#bbb;border:1px solid #333}
+.s-seg .lamp.on{background:#ff2a1a;color:#200;box-shadow:0 0 18px rgba(255,42,26,.6)}
+.s-seg .lamp.t{background:#1b1b1f;color:#ff4a3a;border:1px solid #333}
+.s-seg .cur{color:#ff2a1a;font-size:34px;text-shadow:0 0 12px rgba(255,42,26,.6)}
+.s-seg svg{display:block;overflow:visible}
+.s-seg .on-seg{fill:#ff2a1a;filter:drop-shadow(0 0 3px rgba(255,42,26,.8))}
+.s-seg .off-seg{fill:#ff2a1a;opacity:.07}
+.s-seg .roof{background:#120404;border:3px solid #2b2b30;color:#3a0c08}
+.s-seg .roof.on{color:#ff2a1a;text-shadow:0 0 18px rgba(255,42,26,.9);box-shadow:0 0 40px rgba(255,42,26,.25)}
+.s-seg .keys button{background:linear-gradient(#45454c,#2a2a2f);color:#eee;box-shadow:0 4px 0 #111,inset 0 1px 0 #666}
+.s-seg .keys #main{background:linear-gradient(#e0342a,#a61d16);color:#fff;box-shadow:0 4px 0 #5a0c08,inset 0 1px 0 #ff7a70}
+.s-seg .gps,.s-seg .banner{color:#888}
+
+/* ---------- flip board ---------- */
+.s-flip{background:#1d1f22;color:#efe9dc}
+.s-flip .meter{background:#2a2d31;border:2px solid #3b3f45;box-shadow:inset 0 1px 0 #4a4f56,0 10px 30px rgba(0,0,0,.5)}
+.s-flip .lbl{color:#c9c0ac}
+.s-flip .lamp{background:#3b3f45;color:#7a7f86}
+.s-flip .lamp.on{background:#ffcc00;color:#1d1f22}
+.s-flip .lamp.t{background:#111;color:#efe9dc}
+.s-flip .cur{color:#efe9dc;font-size:30px;margin-bottom:6px}
+.card{position:relative;display:inline-block;width:calc(var(--h)*.62);height:var(--h);margin-left:3px;perspective:calc(var(--h)*6);font:700 calc(var(--h)*.78)/1 "Roboto Condensed","Arial Narrow","Helvetica Neue",sans-serif;color:#f5f0e4}
+.card.narrow{width:calc(var(--h)*.34)}
+.card .h{position:absolute;left:0;right:0;height:50%;overflow:hidden;background:#141517}
+.card .h i{display:block;height:var(--h);line-height:var(--h);text-align:center;font-style:normal}
+.card .top{top:0;border-radius:5px 5px 0 0;background:linear-gradient(#1b1c1f,#151618)}
+.card .bot{bottom:0;border-radius:0 0 5px 5px}
+.card .bot i{margin-top:calc(var(--h)*-.5)}
+.card::after{content:"";position:absolute;left:0;right:0;top:calc(50% - 1px);height:2px;background:#050505;z-index:3}
+.card .flap.top{transform-origin:50% 100%;animation:fold .13s ease-in forwards;z-index:2}
+.card .flap.bot{transform-origin:50% 0;transform:rotateX(90deg);animation:unfold .13s .13s ease-out forwards;z-index:2}
+@keyframes fold{to{transform:rotateX(-90deg);filter:brightness(.6)}}
+@keyframes unfold{from{transform:rotateX(90deg);filter:brightness(.6)}to{transform:rotateX(0)}}
+.s-flip .roof{background:#3b3a33;color:#6d6a5c;border:2px solid #4a4f56}
+.s-flip .roof.on{background:linear-gradient(#ffe066,#ffc400);color:#1d1f22;box-shadow:0 0 40px rgba(255,204,0,.45)}
+.s-flip .keys button{background:linear-gradient(#5a5f66,#3d4146);color:#efe9dc;box-shadow:0 4px 0 #15171a,inset 0 1px 0 #7d838b}
+.s-flip .keys #main{background:linear-gradient(#ffd21f,#e0a800);color:#1d1f22;box-shadow:0 4px 0 #7a5c00,inset 0 1px 0 #fff3a8}
+.s-flip .gps,.s-flip .banner{color:#c9c0ac}
+
+/* ---------- arcade ---------- */
+.s-arc{background:radial-gradient(120% 80% at 50% 0,#2f6bff 0,#1630b8 45%,#0a1250 100%);color:#fff}
+.s-arc::before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(115deg,rgba(255,255,255,.06) 0 14px,transparent 14px 48px)}
+.s-arc .meter{background:#ffd21f;color:#111;border:5px solid #111;box-shadow:8px 8px 0 #111;transform:skewX(-2deg);margin:0 10px 8px 6px}
+.s-arc .meter>*{transform:skewX(2deg)}
+.s-arc .lbl{color:#111;font-style:italic;font-weight:900;letter-spacing:.06em}
+.s-arc .lamp{background:#111;color:#fff;font-style:italic;font-weight:900}
+.s-arc .lamp.on{background:#ff3b5c;color:#fff;box-shadow:3px 3px 0 #111}
+.s-arc .lamp.t{background:#21d16b;color:#111;box-shadow:3px 3px 0 #111}
+.s-arc .cur{font:italic 900 40px/1 Impact,"Arial Black",sans-serif;color:#21d16b;-webkit-text-stroke:3px #111;paint-order:stroke fill}
+.s-arc .d{font:italic 900 var(--fs,30px)/1 Impact,"Arial Black","Roboto Condensed",sans-serif;color:#fff;-webkit-text-stroke:calc(var(--fs,30px)*.08) #111;paint-order:stroke fill;text-shadow:calc(var(--fs,30px)*.06) calc(var(--fs,30px)*.06) 0 #111;letter-spacing:.02em}
+.s-arc .d.pop{animation:pop .25s ease-out}
+@keyframes pop{30%{transform:scale(1.12) rotate(-2deg)}}
+.plus{position:absolute;right:6px;top:-30px;font:italic 900 34px/1 Impact,"Arial Black",sans-serif;color:#21d16b;-webkit-text-stroke:2px #111;paint-order:stroke fill;animation:rise 1s ease-out forwards;pointer-events:none}
+@keyframes rise{to{transform:translateY(-60px) scale(1.2);opacity:0}}
+.s-arc .roof{font:italic 900 clamp(32px,7.5vh,60px)/1 Impact,"Arial Black",sans-serif;letter-spacing:.08em;background:repeating-linear-gradient(90deg,#111 0 16px,#fff 16px 32px) bottom/100% 10px no-repeat,#111;color:#444;border:5px solid #111;box-shadow:6px 6px 0 #0a1250;transform:skewX(-6deg)}
+.s-arc .roof.on{background:repeating-linear-gradient(90deg,#111 0 16px,#fff 16px 32px) bottom/100% 10px no-repeat,#ff3b5c;color:#ffd21f;-webkit-text-stroke:3px #111;paint-order:stroke fill;text-shadow:4px 4px 0 #111}
+.s-arc .keys button{font:italic 900 clamp(13px,3.7vw,19px)/1.05 Impact,"Arial Black",sans-serif;letter-spacing:.02em;padding:0 4px;color:#fff;border:4px solid #111;box-shadow:5px 5px 0 #111;border-radius:20px}
+.s-arc .keys #main{background:#ff3b5c;font-size:clamp(17px,5vw,22px)}.s-arc .keys #tariff{background:#21d16b;color:#111}.s-arc .keys #extra{background:#ff9f1c;color:#111}.s-arc .keys #menu{background:#8b5cff}
+.s-arc .gps,.s-arc .banner{color:#111;font-style:italic;font-weight:900}
+.s-arc .gps i{border:2px solid #111}
+
+/* ---------- settings sheet ---------- */
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:10}
+#sheet.open{display:block}
+.panel{position:absolute;left:0;right:0;bottom:0;max-height:88%;overflow:auto;background:#16181b;color:#eee;border-radius:20px 20px 0 0;padding:18px 16px calc(24px + var(--bot));box-shadow:0 -10px 40px rgba(0,0,0,.6);user-select:text}
+.panel h2{font-size:22px;margin:0 0 4px}
+.panel h3{font-size:15px;margin:20px 0 8px;color:#bbb;letter-spacing:.06em;text-transform:uppercase}
+.panel p{margin:6px 0;color:#9aa0aa;font-size:14px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{min-height:44px;padding:0 16px;border-radius:22px;background:#24272c;color:#ccc;border:1.5px solid #333;font-weight:600}
+.seg button[aria-pressed=true]{background:#ffd21f;color:#111;border-color:#ffd21f}
+.big{min-height:52px;width:100%;border-radius:14px;background:#24272c;color:#eee;font-weight:700;border:1.5px solid #333;margin-top:8px}
+.big.go{background:#21d16b;color:#111;border-color:#21d16b}
+.close{position:absolute;right:14px;top:12px;min-height:44px;min-width:44px;border-radius:22px;background:#24272c;color:#eee;font-weight:700;padding:0 14px}
+.check{display:flex;align-items:center;justify-content:space-between;min-height:48px;gap:12px}
+.check input{width:24px;height:24px;accent-color:#ffd21f}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:5px 4px;text-align:right}
+th:first-child,td:first-child{text-align:left;color:#bbb;font-weight:500}
+td input{width:100%;max-width:84px;font:16px system-ui;background:#0f1012;color:#eee;border:1.5px solid #333;border-radius:8px;padding:6px;text-align:right}
+.rates td{color:#9aa0aa;font-size:12px}
+</style>
+</head>
+<body>
+<div id="app" class="s-seg">
+  <div class="stage">
+  <div class="roof on" id="roof">TAXI</div>
+  <div class="meter" id="meter">
+    <div class="row1">
+      <span class="lamp" id="lamp">FOR HIRE</span>
+      <span class="lamp t" id="tlamp">TARIFF 1</span>
+    </div>
+    <div class="fare">
+      <span class="lbl">Fare</span>
+      <div class="fareline"><span class="cur" id="cur">£</span><div class="d" id="fare"></div></div>
+    </div>
+    <div class="info">
+      <div><span class="lbl">Extras</span><div class="d" id="extras"></div></div>
+      <div><span class="lbl" id="distLbl">Miles</span><div class="d" id="dist"></div></div>
+      <div><span class="lbl">Time</span><div class="d" id="time"></div></div>
+      <div><span class="lbl" id="spdLbl">mph</span><div class="d" id="speed"></div></div>
+    </div>
+    <div class="gps" id="gps"><i></i>GPS</div>
+    <div class="banner" id="banner"></div>
+  </div>
+  </div>
+  <div class="keys">
+    <button id="main" type="button">HIRE<small>start the meter</small></button>
+    <button id="tariff" type="button">TARIFF<small>1 · 2 · 3</small></button>
+    <button id="extra" type="button">EXTRA<small id="extraAmt">+£1.00</small></button>
+    <button id="menu" type="button">MENU<small>style · rates</small></button>
+  </div>
+</div>
+
+<div id="sheet" role="dialog" aria-modal="true" aria-label="Settings">
+  <div class="panel">
+    <button class="close" id="closeSheet" type="button">Done</button>
+    <h2>Taxi Meter</h2>
+    <p>For fun and testing: this isn't a certified meter for charging real passengers.</p>
+    <h3>Style</h3>
+    <div class="seg" id="skins"></div>
+    <h3>Units and money</h3>
+    <div class="seg" id="units"></div>
+    <div class="seg" id="currency" style="margin-top:8px"></div>
+    <h3>Test drive</h3>
+    <p>Feeds the meter a made-up drive (pulling away, traffic, a red light, open road) so you can try it indoors. It uses real time, like a real trip.</p>
+    <button class="big go" id="simBtn" type="button">Start a test drive</button>
+    <h3>Options</h3>
+    <label class="check"><span>Button beeps and flip clacks</span><input type="checkbox" id="optSound"></label>
+    <label class="check" id="screenRow"><span>Keep the screen on while hired</span><input type="checkbox" id="optScreen"></label>
+    <h3>Rates</h3>
+    <p>The fare starts at the flag fall, which covers the first stretch. After that it goes up one step for every distance, or for every few seconds when you're slower than the changeover speed (waiting in traffic), like a real meter.</p>
+    <table id="rates"></table>
+    <button class="big" id="resetRates" type="button">Reset rates to defaults</button>
+  </div>
+</div>
+
+<script>
+{
+// ===================================================================
+// Storage: on the phone the app keeps the trip log (so GPS keeps
+// counting with the screen off); in a browser it's kept here.
+// ===================================================================
+const native = window.Android || null;
+const DEFAULT_TARIFFS = [
+  {start: 320, incl: 230, step: 20, stepM: 110, stepS: 23},
+  {start: 320, incl: 190, step: 20, stepM: 90, stepS: 19},
+  {start: 400, incl: 150, step: 20, stepM: 75, stepS: 16},
+];
+const DEFAULTS = {skin: 'seg', miles: true, cur: '£', extra: 100, sound: true, screen: true, tariffs: DEFAULT_TARIFFS};
+
+function webStore() {
+  let events = [];
+  try { events = JSON.parse(localStorage.getItem('tm_events') || '[]'); } catch (e) { events = []; }
+  let watch = null, gps = 'off', lastFix = 0;
+  const save = () => { try { localStorage.setItem('tm_events', JSON.stringify(events)); } catch (e) {} };
+  return {
+    add(e) { events.push(e); save(); },
+    since(i) { return events.slice(i); },
+    clear() { events = []; save(); },
+    track(on) {
+      if (on && watch === null) {
+        if (!navigator.geolocation) { gps = 'bad'; return; }
+        gps = 'search';
+        try {
+          watch = navigator.geolocation.watchPosition(p => {
+            lastFix = Date.now(); gps = 'ok';
+            const c = p.coords;
+            this.add({k: 'g', t: Date.now(), s: (typeof c.speed === 'number' && !isNaN(c.speed)) ? c.speed : -1, a: c.accuracy || 0, la: c.latitude, lo: c.longitude});
+          }, err => { gps = err.code === 1 ? 'denied' : 'search'; }, {enableHighAccuracy: true, maximumAge: 0, timeout: 20000});
+        } catch (e) { gps = 'denied'; }
+      } else if (!on && watch !== null) {
+        navigator.geolocation.clearWatch(watch); watch = null; gps = 'off';
+      }
+    },
+    status() { if (gps === 'ok' && Date.now() - lastFix > 6000) return 'search'; return gps; },
+    cfgGet() { try { return localStorage.getItem('tm_cfg'); } catch (e) { return null; } },
+    cfgSet(s) { try { localStorage.setItem('tm_cfg', s); } catch (e) {} },
+    screen() {},
+  };
+}
+const Store = native ? {
+  add: e => native.addEvent(JSON.stringify(e)),
+  since: i => JSON.parse(native.events(i)),
+  clear: () => native.clearEvents(),
+  track: on => native.tracking(on),
+  status: () => native.gpsStatus(),
+  cfgGet: () => native.getConfig(),
+  cfgSet: s => native.setConfig(s),
+  screen: on => native.keepScreenOn(on),
+} : webStore();
+
+let cfg;
+try { cfg = Object.assign({}, DEFAULTS, JSON.parse(Store.cfgGet() || '{}')); } catch (e) { cfg = Object.assign({}, DEFAULTS); }
+if (!Array.isArray(cfg.tariffs) || cfg.tariffs.length !== 3) cfg.tariffs = DEFAULT_TARIFFS;
+const saveCfg = () => Store.cfgSet(JSON.stringify(cfg));
+
+// ===================================================================
+// The meter. Every button press and GPS reading is an event; the fare
+// is worked out by replaying them, so nothing is lost if the app closes.
+// ===================================================================
+function hav(a, b, c, d) {
+  const R = 6371000, r = Math.PI / 180;
+  const x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+class Meter {
+  constructor() { this.reset(); }
+  reset() {
+    Object.assign(this, {status: 'vacant', tariff: this.tariff || 1, startP: 0, stepP: 0, extras: 0, units: 0, free: 0,
+      dist: 0, wait: 0, t0: 0, t1: 0, lastT: 0, v: 0, vT: 0, last: null, steps: 0});
+  }
+  T() { return cfg.tariffs[this.tariff - 1]; }
+  feed(e) {
+    switch (e.k) {
+      case 'hire':
+        this.reset(); this.status = 'hired'; this.tariff = e.tariff || 1;
+        this.t0 = this.lastT = e.t; this.startP = this.T().start; this.free = this.T().incl / this.T().stepM;
+        break;
+      case 'tar': if (this.status === 'hired') this.adv(e.t); this.tariff = e.v; break;
+      case 'x': if (this.status === 'hired') this.extras += e.v; break;
+      case 'stop': if (this.status === 'hired') { this.adv(e.t); this.status = 'stopped'; this.t1 = e.t; } break;
+      case 'clear': this.reset(); break;
+      case 'g': this.gps(e); break;
+    }
+  }
+  gps(e) {
+    if (e.a > 35) return; // too vague to trust
+    let v = e.s >= 0 ? e.s : null;
+    if (this.status === 'hired' && e.t > this.lastT) {
+      if (this.last) {
+        const dt = (e.t - this.last.t) / 1000, d = hav(this.last.la, this.last.lo, e.la, e.lo);
+        if (v === null) v = dt > 0 ? d / dt : 0;
+        // after a gap (tunnel, lost signal) use the straight-line average for the missing stretch
+        this.seg(e.t, dt > 20 ? d / dt : (this.speedAt(this.lastT) + v) / 2);
+      } else this.adv(e.t);
+    }
+    if (v === null) v = 0;
+    this.v = v < 0.5 ? 0 : v; this.vT = e.t;
+    this.last = {t: e.t, la: e.la, lo: e.lo};
+  }
+  speedAt(t) { return t - this.vT > 6000 ? 0 : this.v; } // no fresh reading: assume stopped
+  adv(t) { this.seg(t, this.speedAt(t)); }
+  seg(t, v) {
+    const dt = (t - this.lastT) / 1000;
+    if (dt <= 0) return;
+    const T = this.T(), changeover = T.stepM / T.stepS;
+    this.dist += v * dt;
+    if (v >= changeover) this.units_(v * dt / T.stepM);
+    else { this.wait += dt; this.units_(dt / T.stepS); }
+    this.lastT = t;
+  }
+  units_(u) {
+    if (this.free > 0) { const f = Math.min(this.free, u); this.free -= f; u -= f; }
+    this.units += u;
+    while (this.units >= 1 - 1e-9) { this.units -= 1; this.stepP += this.T().step; this.steps++; }
+  }
+  fare() { return this.status === 'vacant' ? 0 : this.startP + this.stepP + this.extras; }
+  at(t) { // a copy brought up to time t, for the live display
+    const c = Object.assign(Object.create(Meter.prototype), this);
+    if (c.status === 'hired') c.adv(t);
+    return c;
+  }
+}
+window.Meter = Meter; // used by the tests
+
+const meter = new Meter();
+let seen = 0;
+function pull() {
+  const evs = Store.since(seen);
+  for (const e of evs) meter.feed(e);
+  seen += evs.length;
+}
+const send = e => { Store.add(e); pull(); };
+
+// ===================================================================
+// Displays: three styles drawing the same numbers
+// ===================================================================
+const SEG = {
+  a: '1.4,1 2.3,.1 7.7,.1 8.6,1 7.7,1.9 2.3,1.9', b: '9,1.4 9.9,2.3 9.9,7.7 9,8.6 8.1,7.7 8.1,2.3',
+  c: '9,9.4 9.9,10.3 9.9,15.7 9,16.6 8.1,15.7 8.1,10.3', d: '1.4,17 2.3,16.1 7.7,16.1 8.6,17 7.7,17.9 2.3,17.9',
+  e: '1,9.4 1.9,10.3 1.9,15.7 1,16.6 .1,15.7 .1,10.3', f: '1,1.4 1.9,2.3 1.9,7.7 1,8.6 .1,7.7 .1,2.3',
+  g: '1.4,9 2.3,8.1 7.7,8.1 8.6,9 7.7,9.9 2.3,9.9'};
+const GLYPH = {'0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '5': 'afgcd', '6': 'afgedc', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg', '-': 'g', ' ': ''};
+function segHTML(str, h) {
+  const cells = [];
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === '.') continue;
+    if (ch === ':') { cells.push('<svg width="' + h * .3 + '" height="' + h + '" viewBox="0 0 4 18.5"><circle class="on-seg" cx="2" cy="5.5" r="1"/><circle class="on-seg" cx="2" cy="12.5" r="1"/></svg>'); continue; }
+    const on = GLYPH[ch] || '', dp = str[i + 1] === '.';
+    let s = '<svg width="' + h * 12.5 / 18.5 + '" height="' + h + '" viewBox="-.3 -.3 12.5 18.5"><g transform="skewX(-6) translate(1.6 0)">';
+    for (const k in SEG) s += '<polygon class="' + (on.includes(k) ? 'on-seg' : 'off-seg') + '" points="' + SEG[k] + '"/>';
+    s += '<circle class="' + (dp ? 'on-seg' : 'off-seg') + '" cx="10.6" cy="17" r=".95"/></g></svg>';
+    cells.push(s);
+  }
+  return cells.join('');
+}
+function flipCard(ch, narrow) {
+  const c = document.createElement('span');
+  c.className = 'card' + (narrow ? ' narrow' : '');
+  c.innerHTML = '<span class="h top"><i></i></span><span class="h bot"><i></i></span>';
+  c.querySelectorAll('i').forEach(i => i.textContent = ch);
+  c.ch = ch;
+  return c;
+}
+function flipTo(card, ch) {
+  if (card.ch === ch) return;
+  card.querySelectorAll('.flap').forEach(f => f.remove());
+  const old = card.ch;
+  const [top, bot] = card.querySelectorAll('.h:not(.flap)');
+  top.firstChild.textContent = ch;          // new top half waits underneath
+  const ft = document.createElement('span'); ft.className = 'h top flap'; ft.innerHTML = '<i></i>'; ft.firstChild.textContent = old;
+  const fb = document.createElement('span'); fb.className = 'h bot flap'; fb.innerHTML = '<i></i>'; fb.firstChild.textContent = ch;
+  card.append(ft, fb);
+  card.ch = ch;
+  fb.addEventListener('animationend', () => { bot.firstChild.textContent = ch; ft.remove(); fb.remove(); });
+  if (reduceMotion) { bot.firstChild.textContent = ch; ft.remove(); fb.remove(); }
+  clack();
+}
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const views = {};
+function show(id, str, size) {
+  const el = document.getElementById(id), v = views[id] || (views[id] = {});
+  const skin = cfg.skin;
+  if (v.skin === skin && v.str === str && v.size === size) return;
+  if (skin === 'seg') {
+    el.innerHTML = segHTML(str, size);
+  } else if (skin === 'flip') {
+    const chars = str.split('');
+    if (v.skin !== skin || v.size !== size || !v.cards || v.cards.length !== chars.length) {
+      el.innerHTML = ''; el.style.setProperty('--h', size + 'px');
+      v.cards = chars.map(ch => { const c = flipCard(ch, ch === '.' || ch === ':'); el.append(c); return c; });
+    } else chars.forEach((ch, i) => flipTo(v.cards[i], ch));
+  } else {
+    el.style.setProperty('--fs', size + 'px');
+    el.textContent = str.replace(/ /g, '0').replace(/^0+(?=\d)/, ''); // arcade shows zeros, not blanks
+    if (v.skin === skin && v.str !== str && id === 'fare') { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  }
+  v.skin = skin; v.str = str; v.size = size;
+}
+
+// ===================================================================
+// Sounds (button beeps, flip clacks, arcade bling)
+// ===================================================================
+let actx = null;
+function ac() {
+  if (!cfg.sound) return null;
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function beep(f, dur, type, vol) {
+  const a = ac(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+  o.type = type || 'square'; o.frequency.value = f;
+  g.gain.setValueAtTime(vol || .06, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .02);
+}
+let lastClack = 0;
+function clack() {
+  const a = ac(); if (!a || a.currentTime - lastClack < .03) return;
+  lastClack = a.currentTime;
+  const n = a.createBuffer(1, 800, a.sampleRate), d = n.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / 120);
+  const s = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter();
+  f.type = 'bandpass'; f.frequency.value = 2500; g.gain.value = .25;
+  s.buffer = n; s.connect(f).connect(g).connect(a.destination); s.start();
+}
+function key() { if (cfg.skin === 'arc') beep(880, .07, 'square', .05); else beep(2400, .06, 'square', .04); }
+function bling() { beep(1318, .08, 'square', .04); setTimeout(() => beep(1760, .12, 'square', .04), 70); }
+
+// ===================================================================
+// Screen
+// ===================================================================
+const $ = id => document.getElementById(id);
+const money = p => (p / 100).toFixed(2);
+function sizes() {
+  const w = $('meter').clientWidth, h = $('meter').clientHeight;
+  const big = Math.max(40, Math.min(innerHeight * .2, (w - 80) / (cfg.skin === 'arc' ? 3.6 : 4.6)));
+  const cols = getComputedStyle($('meter').querySelector('.info')).gridTemplateColumns.split(' ').length;
+  const small = Math.max(18, Math.min(cols > 2 ? h * .1 : 64, (w - 70) / (cols > 2 ? (cfg.skin === 'flip' ? 12.5 : 13.5) : (cfg.skin === 'flip' ? 6.6 : 7))));
+  return {big: Math.round(big), small: Math.round(small)};
+}
+let shownSteps = 0, shownTrip = 0;
+function render() {
+  const now = Date.now(), m = meter.at(meter.status === 'stopped' ? meter.t1 : now);
+  const z = sizes();
+  // fare: a meter never goes backwards on screen
+  if (shownTrip !== meter.t0) { shownTrip = meter.t0; shownSteps = 0; }
+  const steps = Math.max(shownSteps, m.steps);
+  if (steps > shownSteps && meter.status === 'hired') {
+    if (cfg.skin === 'arc' && shownSteps > 0) { bling(); plus(m.T().step); }
+    shownSteps = steps;
+  }
+  const fareP = meter.status === 'vacant' ? 0 : m.startP + (m.stepP + (steps - m.steps) * m.T().step) + m.extras;
+  const elapsed = meter.status === 'vacant' ? 0 : ((meter.status === 'stopped' ? meter.t1 : now) - meter.t0) / 1000;
+  const distU = m.dist / (cfg.miles ? 1609.344 : 1000);
+  const spd = (meter.status === 'hired' ? m.speedAt(now) : 0) * (cfg.miles ? 2.23694 : 3.6);
+  const mins = Math.floor(elapsed / 60), secs = Math.floor(elapsed % 60);
+  const time = mins < 100 ? String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0') : String(Math.floor(mins / 60)).padStart(2, ' ') + ':' + String(mins % 60).padStart(2, '0');
+  const blank = meter.status === 'vacant';
+  show('fare', blank ? '   .  ' : money(fareP).padStart(6, ' '), z.big);
+  show('extras', blank ? ' .  ' : money(m.extras).padStart(4, ' '), z.small);
+  show('dist', blank ? '  .  ' : distU.toFixed(2).padStart(5, ' ').slice(-5), z.small);
+  show('time', blank ? '  :  ' : time, z.small);
+  show('speed', blank ? '   ' : String(Math.round(spd)).padStart(3, ' '), z.small);
+  $('cur').textContent = cfg.cur;
+  $('distLbl').textContent = cfg.miles ? 'Miles' : 'Km';
+  $('spdLbl').textContent = cfg.miles ? 'mph' : 'km/h';
+  $('extraAmt').textContent = '+' + cfg.cur + money(cfg.extra);
+  const st = meter.status;
+  $('lamp').textContent = st === 'vacant' ? 'FOR HIRE' : st === 'hired' ? 'HIRED' : 'STOPPED · PAY';
+  $('lamp').classList.toggle('on', st !== 'hired');
+  $('roof').classList.toggle('on', st === 'vacant');
+  $('tlamp').textContent = 'TARIFF ' + meter.tariff;
+  $('main').innerHTML = st === 'vacant' ? 'HIRE<small>start the meter</small>' : st === 'hired' ? 'STOP<small>end the trip</small>' : 'CLEAR<small>ready for next</small>';
+  $('extra').disabled = st !== 'hired';
+  const g = sim ? 'ok' : Store.status();
+  $('gps').className = 'gps ' + (g === 'ok' ? 'ok' : g === 'search' ? 'search' : g === 'off' ? '' : 'bad');
+  $('gps').lastChild.textContent = sim ? 'TEST DRIVE' : g === 'denied' ? 'GPS BLOCKED' : g === 'search' ? 'FINDING GPS' : 'GPS';
+  $('banner').textContent = st === 'hired' ? (m.speedAt(now) >= m.T().stepM / m.T().stepS ? 'BY DISTANCE' : 'BY TIME') : '';
+}
+function plus(p) {
+  const el = document.createElement('div');
+  el.className = 'plus'; el.textContent = '+' + (p < 100 ? p + (cfg.cur === '£' ? 'p' : '¢') : cfg.cur + money(p));
+  document.querySelector('.fare').append(el); setTimeout(() => el.remove(), 1000);
+}
+
+function setSkin(s) {
+  cfg.skin = s; saveCfg();
+  $('app').className = 's-' + s;
+  for (const k in views) delete views[k];
+  ['fare', 'extras', 'dist', 'time', 'speed'].forEach(id => { $(id).innerHTML = ''; $(id).removeAttribute('style'); });
+  drawSettings(); render();
+}
+
+// ===================================================================
+// Keys
+// ===================================================================
+$('main').addEventListener('click', () => {
+  key();
+  const st = meter.status;
+  if (st === 'vacant') { send({k: 'hire', t: Date.now(), tariff: meter.tariff}); if (!sim) Store.track(true); Store.screen(cfg.screen); }
+  else if (st === 'hired') { send({k: 'stop', t: Date.now()}); Store.track(false); stopSim(); Store.screen(false); if (cfg.skin === 'arc') bling(); }
+  else { Store.clear(); seen = 0; meter.reset(); }
+  render();
+});
+$('tariff').addEventListener('click', () => {
+  key();
+  const v = meter.tariff % 3 + 1;
+  if (meter.status === 'hired') send({k: 'tar', t: Date.now(), v}); else meter.tariff = v;
+  render();
+});
+$('extra').addEventListener('click', () => { key(); if (meter.status === 'hired') send({k: 'x', t: Date.now(), v: cfg.extra}); render(); });
+$('menu').addEventListener('click', () => { key(); drawSettings(); $('sheet').classList.add('open'); });
+$('closeSheet').addEventListener('click', () => $('sheet').classList.remove('open'));
+$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').classList.remove('open'); });
+window.onBack = () => { if ($('sheet').classList.contains('open')) { $('sheet').classList.remove('open'); return true; } return false; };
+
+// ===================================================================
+// Settings
+// ===================================================================
+const SKINS = [['seg', '7-segment LED'], ['flip', 'Flip board'], ['arc', 'Arcade']];
+function segBtns(id, items, isOn, pick) {
+  $(id).innerHTML = items.map(([v, label]) => '<button type="button" data-v="' + v + '" aria-pressed="' + isOn(v) + '">' + label + '</button>').join('');
+  $(id).querySelectorAll('button').forEach(b => b.onclick = () => { pick(b.dataset.v); drawSettings(); render(); });
+}
+const ROWS = [['start', 'Flag fall', 'p'], ['incl', 'Covers first (m)', 'm'], ['step', 'Then add', 'p'], ['stepM', 'every (metres)', 'm'], ['stepS', 'or every (seconds)', 's']];
+function drawSettings() {
+  segBtns('skins', SKINS, v => cfg.skin === v, setSkin);
+  segBtns('units', [['mi', 'Miles'], ['km', 'Kilometres']], v => (v === 'mi') === cfg.miles, v => { cfg.miles = v === 'mi'; saveCfg(); });
+  segBtns('currency', [['£', '£'], ['$', '$'], ['€', '€']], v => cfg.cur === v, v => { cfg.cur = v; saveCfg(); });
+  $('optSound').checked = cfg.sound; $('optScreen').checked = cfg.screen;
+  $('screenRow').style.display = native ? '' : 'none';
+  $('simBtn').textContent = sim ? 'Stop the test drive' : 'Start a test drive';
+  const minor = cfg.cur === '£' ? 'pence' : 'cents';
+  let h = '<tr><th></th><th>Tariff 1</th><th>Tariff 2</th><th>Tariff 3</th></tr>';
+  for (const [k, label, unit] of ROWS) {
+    h += '<tr><td>' + label.replace('p)', minor + ')') + (unit === 'p' ? ' (' + minor + ')' : '') + '</td>';
+    for (let t = 0; t < 3; t++) h += '<td><input inputmode="numeric" data-t="' + t + '" data-k="' + k + '" value="' + cfg.tariffs[t][k] + '" aria-label="Tariff ' + (t + 1) + ' ' + label + '"></td>';
+    h += '</tr>';
+  }
+  h += '<tr class="rates"><td>Works out at</td>' + cfg.tariffs.map(T => {
+    const perMile = T.step * (cfg.miles ? 1609.344 : 1000) / T.stepM, perMin = T.step * 60 / T.stepS, co = T.stepM / T.stepS * (cfg.miles ? 2.23694 : 3.6);
+    return '<td>' + cfg.cur + money(perMile) + '/' + (cfg.miles ? 'mi' : 'km') + '<br>' + cfg.cur + money(perMin) + '/min<br>below ' + co.toFixed(1) + (cfg.miles ? ' mph' : ' km/h') + '</td>';
+  }).join('') + '</tr>';
+  $('rates').innerHTML = h;
+  $('rates').querySelectorAll('input').forEach(inp => inp.onchange = () => {
+    const v = Math.max(inp.dataset.k === 'incl' ? 0 : 1, Math.round(+inp.value || 0));
+    cfg.tariffs = cfg.tariffs.map((T, i) => i === +inp.dataset.t ? Object.assign({}, T, {[inp.dataset.k]: v}) : T);
+    saveCfg(); drawSettings();
+  });
+}
+$('optSound').onchange = e => { cfg.sound = e.target.checked; saveCfg(); };
+$('optScreen').onchange = e => { cfg.screen = e.target.checked; saveCfg(); if (meter.status === 'hired') Store.screen(cfg.screen); };
+$('resetRates').onclick = () => { cfg.tariffs = DEFAULT_TARIFFS; saveCfg(); drawSettings(); };
+
+// ===================================================================
+// Test drive: a made-up journey, one GPS reading a second
+// ===================================================================
+const DRIVE = [[0, 4], [13, 9], [13, 14], [5, 4], [0, 25], [9, 6], [9, 10], [0, 12], [17, 10], [17, 30], [8, 8], [0, 8]]; // [m/s target, seconds]
+let sim = null;
+function startSim() {
+  Store.track(false);
+  let i = 0, left = DRIVE[0][1], v = 0, la = 51.5072, lo = -0.1276, hd = Math.random() * 6.28;
+  sim = setInterval(() => {
+    const target = DRIVE[i][0];
+    v += Math.max(-3, Math.min(2, target - v));
+    hd += (Math.random() - .5) * .3;
+    la += v * Math.cos(hd) / 111320; lo += v * Math.sin(hd) / (111320 * Math.cos(la * Math.PI / 180));
+    send({k: 'g', t: Date.now(), s: Math.max(0, v + (Math.random() - .5) * .3), a: 5, la, lo});
+    if (--left <= 0) { i = (i + 1) % DRIVE.length; left = DRIVE[i][1]; }
+  }, 1000);
+  if (meter.status === 'vacant') { send({k: 'hire', t: Date.now(), tariff: meter.tariff}); Store.screen(cfg.screen); }
+}
+function stopSim() { if (sim) { clearInterval(sim); sim = null; } }
+$('simBtn').onclick = () => {
+  if (sim) stopSim();
+  else { if (meter.status === 'stopped') { Store.clear(); seen = 0; meter.reset(); } startSim(); $('sheet').classList.remove('open'); }
+  drawSettings(); render();
+};
+
+// ===================================================================
+// Go
+// ===================================================================
+window.setInsets = (top, bottom) => { document.documentElement.style.setProperty('--top', top + 'px'); document.documentElement.style.setProperty('--bot', bottom + 'px'); render(); };
+$('app').className = 's-' + cfg.skin;
+pull();
+if (meter.status === 'hired') Store.track(true); // carry on if the app was closed mid-trip
+addEventListener('resize', () => { for (const k in views) delete views[k]; render(); });
+render();
+setInterval(() => { pull(); render(); }, 250);
+}
+</script>
+</body>
+</html>
