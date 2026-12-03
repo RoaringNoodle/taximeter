@@ -2,7 +2,7 @@
 
 A retro taxi meter for Android that works like the real thing. It measures distance by GPS and charges by distance when you're moving, or by time when you're crawling or stopped, with a flag fall, three tariffs and extras.
 
-**Three looks:** a red **7-segment LED** box, a split-flap **flip board** that clacks as it counts, and a loud **arcade** style. Each has a "TAXI" roof sign that lights up when you're for hire.
+**Three looks:** a red **7-segment LED** box, a split-flap **flip board** that clacks as it counts, and a loud **arcade** style.
 
 ## ⬇ Download
 

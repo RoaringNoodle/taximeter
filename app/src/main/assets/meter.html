@@ -19,7 +19,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 #app{height:100%;display:flex;flex-direction:column;padding:calc(12px + var(--top)) 12px calc(12px + var(--bot))}
 .stage{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:18px;min-height:0}
-.roof{align-self:center;width:min(62%,300px);height:clamp(54px,11vh,92px);border-radius:14px 14px 6px 6px;display:grid;place-items:center;font-weight:900;letter-spacing:.18em;font-size:clamp(28px,6.5vh,54px);transition:all .2s}
 .meter{display:flex;flex-direction:column;justify-content:center;gap:14px;border-radius:18px;padding:16px 16px 30px;position:relative;min-height:0}
 .row1{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .lamp{padding:4px 12px;border-radius:6px;font-weight:800;letter-spacing:.08em;font-size:15px;white-space:nowrap}
@@ -43,7 +42,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .keys button:disabled{opacity:.35}
 @media (orientation:landscape) and (max-height:560px){
   #app{flex-direction:row;gap:12px;padding:calc(10px + var(--top)) 12px calc(10px + var(--bot))}
-  .roof{display:none}.info{grid-template-columns:repeat(4,minmax(0,1fr))}
   .keys{grid-template-columns:1fr 1fr;grid-template-rows:2fr 1fr 1fr;margin:0;width:min(34vw,280px)}
   .keys #main{grid-column:1/3}.keys #menu{grid-column:1/3}
 }
@@ -59,8 +57,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .s-seg svg{display:block;overflow:visible}
 .s-seg .on-seg{fill:#ff2a1a;filter:drop-shadow(0 0 3px rgba(255,42,26,.8))}
 .s-seg .off-seg{fill:#ff2a1a;opacity:.07}
-.s-seg .roof{background:#120404;border:3px solid #2b2b30;color:#3a0c08}
-.s-seg .roof.on{color:#ff2a1a;text-shadow:0 0 18px rgba(255,42,26,.9);box-shadow:0 0 40px rgba(255,42,26,.25)}
 .s-seg .keys button{background:linear-gradient(#45454c,#2a2a2f);color:#eee;box-shadow:0 4px 0 #111,inset 0 1px 0 #666}
 .s-seg .keys #main{background:linear-gradient(#e0342a,#a61d16);color:#fff;box-shadow:0 4px 0 #5a0c08,inset 0 1px 0 #ff7a70}
 .s-seg .gps,.s-seg .banner{color:#888}
@@ -85,8 +81,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .card .flap.bot{transform-origin:50% 0;transform:rotateX(90deg);animation:unfold .13s .13s ease-out forwards;z-index:2}
 @keyframes fold{to{transform:rotateX(-90deg);filter:brightness(.6)}}
 @keyframes unfold{from{transform:rotateX(90deg);filter:brightness(.6)}to{transform:rotateX(0)}}
-.s-flip .roof{background:#3b3a33;color:#6d6a5c;border:2px solid #4a4f56}
-.s-flip .roof.on{background:linear-gradient(#ffe066,#ffc400);color:#1d1f22;box-shadow:0 0 40px rgba(255,204,0,.45)}
 .s-flip .keys button{background:linear-gradient(#5a5f66,#3d4146);color:#efe9dc;box-shadow:0 4px 0 #15171a,inset 0 1px 0 #7d838b}
 .s-flip .keys #main{background:linear-gradient(#ffd21f,#e0a800);color:#1d1f22;box-shadow:0 4px 0 #7a5c00,inset 0 1px 0 #fff3a8}
 .s-flip .gps,.s-flip .banner{color:#c9c0ac}
@@ -106,8 +100,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 @keyframes pop{30%{transform:scale(1.12) rotate(-2deg)}}
 .plus{position:absolute;right:6px;top:-30px;font:italic 900 34px/1 Impact,"Arial Black",sans-serif;color:#21d16b;-webkit-text-stroke:2px #111;paint-order:stroke fill;animation:rise 1s ease-out forwards;pointer-events:none}
 @keyframes rise{to{transform:translateY(-60px) scale(1.2);opacity:0}}
-.s-arc .roof{font:italic 900 clamp(32px,7.5vh,60px)/1 Impact,"Arial Black",sans-serif;letter-spacing:.08em;background:repeating-linear-gradient(90deg,#111 0 16px,#fff 16px 32px) bottom/100% 10px no-repeat,#111;color:#444;border:5px solid #111;box-shadow:6px 6px 0 #0a1250;transform:skewX(-6deg)}
-.s-arc .roof.on{background:repeating-linear-gradient(90deg,#111 0 16px,#fff 16px 32px) bottom/100% 10px no-repeat,#ff3b5c;color:#ffd21f;-webkit-text-stroke:3px #111;paint-order:stroke fill;text-shadow:4px 4px 0 #111}
 .s-arc .keys button{font:italic 900 clamp(13px,3.7vw,19px)/1.05 Impact,"Arial Black",sans-serif;letter-spacing:.02em;padding:0 4px;color:#fff;border:4px solid #111;box-shadow:5px 5px 0 #111;border-radius:20px}
 .s-arc .keys #main{background:#ff3b5c;font-size:clamp(17px,5vw,22px)}.s-arc .keys #tariff{background:#21d16b;color:#111}.s-arc .keys #extra{background:#ff9f1c;color:#111}.s-arc .keys #menu{background:#8b5cff}
 .s-arc .gps,.s-arc .banner{color:#111;font-style:italic;font-weight:900}
@@ -138,7 +130,6 @@ td input{width:100%;max-width:84px;font:16px system-ui;background:#0f1012;color:
 <body>
 <div id="app" class="s-seg">
   <div class="stage">
-  <div class="roof on" id="roof">TAXI</div>
   <div class="meter" id="meter">
     <div class="row1">
       <span class="lamp" id="lamp">FOR HIRE</span>
@@ -466,7 +457,6 @@ function render() {
   const st = meter.status;
   $('lamp').textContent = st === 'vacant' ? 'FOR HIRE' : st === 'hired' ? 'HIRED' : 'STOPPED · PAY';
   $('lamp').classList.toggle('on', st !== 'hired');
-  $('roof').classList.toggle('on', st === 'vacant');
   $('tlamp').textContent = 'TARIFF ' + meter.tariff;
   $('main').innerHTML = st === 'vacant' ? 'HIRE<small>start the meter</small>' : st === 'hired' ? 'STOP<small>end the trip</small>' : 'CLEAR<small>ready for next</small>';
   $('extra').disabled = st !== 'hired';
